@@ -1,5 +1,8 @@
 import { currSymbol, fmtNum, numberToWords } from './currency';
 import { DEFAULT_ZOOSH_LOGO } from './logo';
+import { detailLines, hasStructuredDetails, groupItemsByRoom, FABRIC_SHORT } from './productDetails';
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function getSanitizedFilename(quote) {
   const clientName = quote.client?.name || 'Client';
@@ -29,30 +32,59 @@ export function downloadPDF(quote, options = { withLogo: true }) {
   const sym = currSymbol(quote.curr);
   let sub = 0;
 
-  const rows = (quote.items || []).map((id, idx) => {
-    const name = quote.itemData[id]?.name || `Item #${idx + 1}`;
-    const spec = quote.itemData[id]?.spec || '';
-    const unit = parseFloat(quote.itemData[id]?.unit) || 0;
-    const qty = parseInt(quote.itemData[id]?.qty) || 0;
-    const utype = quote.itemData[id]?.utype || 'nos';
-    const line = unit * qty;
-    sub += line;
-    
-    const photo = quote.itemPhotos?.[id];
-    const imgHtml = photo
-      ? `<img src="${photo}" class="ref-img-thumb">`
-      : `<div class="ref-img-empty">🪑</div>`;
-      
-    return `
-      <tr class="cat-row"><td colspan="6">${idx + 1}. &nbsp;${name}</td></tr>
+  const allIds = quote.items || [];
+  allIds.forEach((id) => {
+    sub += (parseFloat(quote.itemData[id]?.unit) || 0) * (parseInt(quote.itemData[id]?.qty) || 0);
+  });
+
+  // Rows grouped by room (Living Room / Bedroom / Dining / Other), reference image first.
+  const rows = groupItemsByRoom(allIds, quote.itemData).map((grp) => {
+    const body = grp.ids.map((id) => {
+      const idx = allIds.indexOf(id);
+      const itm = quote.itemData[id] || {};
+      const name = itm.name || `Item #${idx + 1}`;
+      const spec = itm.spec || '';
+      const unit = parseFloat(itm.unit) || 0;
+      const qty = parseInt(itm.qty) || 0;
+      const utype = itm.utype || 'nos';
+      const line = unit * qty;
+      const d = detailLines(itm);
+      const structured = hasStructuredDetails(itm);
+      const photo = quote.itemPhotos?.[id];
+      const imgHtml = photo
+        ? `<img src="${photo}" class="ref-img-thumb">`
+        : `<div class="ref-img-empty">🪑</div>`;
+
+      const dims = structured
+        ? d.measures.map((m) => {
+            const l = m.length ? `<strong>${esc(m.length)} cm L</strong>` : '';
+            const w = m.width ? `<strong>${esc(m.width)} cm W</strong>` : '';
+            const body = [l, w].filter(Boolean).join(' × ') || esc(m.text || '');
+            return `<div class="item-dim">${body}</div>`;
+          }).join('')
+        : '';
+      const mats = structured
+        ? d.materials.map((m) => `<div class="item-mat">${esc(m.cat)}${m.cat && m.val ? ' - ' : ''}<strong>${esc(m.val)}</strong></div>`).join('')
+          + (d.fabric ? `<div class="item-fabric-note">${esc(FABRIC_SHORT)}</div>` : '')
+        : '';
+
+      return `
       <tr class="item-row">
-        <td><div class="item-desc-spec">${spec}</div></td>
         <td class="ref-img-cell">${imgHtml}</td>
+        <td>
+          <div class="item-name">${idx + 1}. ${esc(name)}</div>
+          ${dims}
+          ${!structured || spec ? `<div class="item-desc-spec">${esc(spec)}</div>` : ''}
+        </td>
+        <td>${mats}</td>
         <td class="num-cell">${unit ? fmtNum(unit) : '—'}</td>
-        <td class="num-cell">${qty}</td>
-        <td class="unit-cell">${utype}</td>
+        <td class="num-cell">${qty} <span class="unit-cell">${esc(utype)}</span></td>
         <td class="num-cell">${line ? fmtNum(line) : '—'}</td>
       </tr>`;
+    }).join('');
+    const secTotal = grp.ids.reduce((s, id) => s + (parseFloat(quote.itemData[id]?.unit) || 0) * (parseInt(quote.itemData[id]?.qty) || 0), 0);
+    return `<tr class="cat-row"><td colspan="6">${esc(grp.room)}</td></tr>${body}
+      <tr class="sec-total"><td colspan="5">${esc(grp.room)} total</td><td class="num-cell">${fmtNum(secTotal)}</td></tr>`;
   }).join('');
 
   const discAmt = sub * (disc / 100);
@@ -132,9 +164,9 @@ export function downloadPDF(quote, options = { withLogo: true }) {
       }
       body{font-family:var(--font-sans);font-size:10pt;color:#111111;background:#fff;}
       .wrap{max-width:860px;margin:0 auto;padding:0;}
-      .doc-header{display:flex;justify-content:space-between;align-items:flex-start;padding:24px 28px 20px;border-bottom:1px solid #111111;}
-      .doc-logo-area{display:flex;align-items:center;gap:16px;}
-      .doc-logo-img{height:52px;max-width:140px;object-fit:contain;}
+      .doc-header{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 24px 10px;border-bottom:1px solid #111111;}
+      .doc-logo-area{display:flex;align-items:center;gap:14px;}
+      .doc-logo-img{height:40px;max-width:120px;object-fit:contain;}
       .doc-company-info{max-width:340px;}
       .doc-company-name{font-family:var(--font-serif);font-size:14px;font-weight:700;color:var(--black);line-height:1.5;text-transform:uppercase;letter-spacing:0.05em;}
       .doc-company-tag{font-size:9px;color:var(--muted);margin-top:4px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;}
@@ -146,14 +178,29 @@ export function downloadPDF(quote, options = { withLogo: true }) {
       table{width:100%;border-collapse:collapse;}
       thead tr th{background:#f9f9f9;padding:7px 12px;font-size:8px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#111111;border-bottom:1px solid #111111;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
       thead tr th.num{text-align:right;}
-      .cat-row td{background:#f9f9f9;color:#111111;padding:10px 12px 6px;font-family:var(--font-serif);font-size:10pt;font-weight:700;letter-spacing:.05em;border-bottom:1px solid #111111;border-top:1px solid #eee;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+      .cat-row td{background:#f9f9f9;color:#111111;padding:5px 10px 3px;font-family:var(--font-serif);font-size:10pt;font-weight:700;letter-spacing:.05em;border-bottom:1px solid #111111;border-top:1px solid #eee;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
       .cat-row{page-break-after:avoid;break-after:avoid;}
-      .item-row td{padding:11px 12px;border-bottom:1px solid #eee;vertical-align:top;}
+      .item-row td{padding:5px 8px;border-bottom:1px solid #eee;vertical-align:top;}
+      .item-name{font-size:10px;font-weight:700;color:#111;margin-bottom:2px;}
+      .item-dim{font-size:9px;color:#333;line-height:1.5;}
+      .item-mat{font-size:9px;color:#333;line-height:1.5;}
+      .item-mat strong{font-weight:700;color:#111;}
+      .item-detail-label{font-weight:600;}
+      .item-fabric-note{font-size:8px;color:#666;font-style:italic;line-height:1.4;margin-top:3px;}
+      .cat-row td{letter-spacing:.08em;text-transform:uppercase;}
+      .sec-total td{padding:6px 10px;font-size:10px;font-weight:700;text-align:right;border-bottom:1px solid #111111;}
+      .sec-total td:first-child{text-align:left;}
+      .doc-sign{margin:18px 0 6px;padding:0 28px;page-break-inside:avoid;break-inside:avoid;}
+      .doc-sign-title{font-family:var(--font-serif);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:22px;}
+      .doc-sign-grid{display:grid;grid-template-columns:2fr 1.5fr 1fr;gap:24px;}
+      .doc-sign-field{font-size:9px;color:#111111;}
+      .doc-sign-line{border-bottom:1px solid #111111;height:30px;margin-bottom:5px;}
+      @page{size:A4;margin:10mm;}
       .item-row{page-break-inside:avoid;break-inside:avoid;}
       .item-row:nth-child(even) td{background:#f9f9f9;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-      .ref-img-cell{width:170px;}
-      .ref-img-thumb{width:150px;height:112px;object-fit:contain;border-radius:4px;border:1px solid #e0e0e0;display:block;background:#fff;}
-      .ref-img-empty{width:150px;height:112px;background:#f9f9f9;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:20px;color:#ccc;border:1px solid #e0e0e0;}
+      .ref-img-cell{width:92px;}
+      .ref-img-thumb{width:84px;height:60px;object-fit:contain;border-radius:4px;border:1px solid #e0e0e0;display:block;background:#fff;}
+      .ref-img-empty{width:84px;height:60px;background:#f9f9f9;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:20px;color:#ccc;border:1px solid #e0e0e0;}
       .item-desc-spec{font-size:9px;color:#333;line-height:1.6;}
       .num-cell{text-align:right;font-size:11px;font-weight:700;color:#111111;white-space:nowrap;}
       .unit-cell{text-align:center;font-size:10px;color:var(--muted);}
@@ -184,12 +231,12 @@ export function downloadPDF(quote, options = { withLogo: true }) {
     <table class="doc-table">
       <thead>
         <tr>
-          <th>Item Description</th>
-          <th>Reference</th>
-          <th class="num">Unit (${sym})</th>
-          <th class="num">Quantity</th>
-          <th style="text-align:center;">Unit</th>
-          <th class="num">Net (${sym})</th>
+          <th style="width:110px;">Reference</th>
+          <th>Item &amp; Dimensions</th>
+          <th>Materials</th>
+          <th class="num">Price (${sym})</th>
+          <th class="num">Qty</th>
+          <th class="num">Total (${sym})</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -229,6 +276,14 @@ export function downloadPDF(quote, options = { withLogo: true }) {
     </div>
 
     <!-- FOOTER -->
+    <div class="doc-sign">
+      <div class="doc-sign-title">Client Acceptance</div>
+      <div class="doc-sign-grid">
+        <div class="doc-sign-field"><div class="doc-sign-line"></div><span>Client Signature</span></div>
+        <div class="doc-sign-field"><div class="doc-sign-line"></div><span>Name</span></div>
+        <div class="doc-sign-field"><div class="doc-sign-line"></div><span>Date</span></div>
+      </div>
+    </div>
     <div class="doc-footer">
       <div class="doc-footer-brand">${footerBrand}</div>
       <div class="doc-footer-sign">

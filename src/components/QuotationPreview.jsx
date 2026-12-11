@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { currSymbol, fmtNum, numberToWords } from '../utils/currency';
 import { DEFAULT_ZOOSH_LOGO } from '../utils/logo';
+import { detailLines, hasStructuredDetails, groupItemsByRoom, FABRIC_SHORT } from '../utils/productDetails';
 
 export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDownloadPDF }) {
   const [showLogo, setShowLogo] = useState(true);
@@ -196,46 +197,78 @@ export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDo
       <table className="doc-table">
         <thead>
           <tr>
-            <th>Item Description</th>
-            <th>Reference</th>
-            <th className="num">Unit ({sym})</th>
-            <th className="num">Quantity</th>
-            <th style={{ textAlign: 'center' }}>Unit</th>
-            <th className="num">Net ({sym})</th>
+            <th style={{ width: '96px' }}>Reference</th>
+            <th>Item &amp; Dimensions</th>
+            <th>Materials</th>
+            <th className="num">Price ({sym})</th>
+            <th className="num">Qty</th>
+            <th className="num">Total ({sym})</th>
           </tr>
         </thead>
         <tbody>
-          {items.map((id, idx) => {
-            const name = quote.itemData[id]?.name || `Item #${idx + 1}`;
-            const spec = quote.itemData[id]?.spec || '';
-            const unit = parseFloat(quote.itemData[id]?.unit) || 0;
-            const qty = parseInt(quote.itemData[id]?.qty) || 0;
-            const utype = quote.itemData[id]?.utype || 'nos';
-            const line = unit * qty;
-            const photo = quote.itemPhotos?.[id];
+          {groupItemsByRoom(items, quote.itemData).map((grp) => (
+            <React.Fragment key={`room-${grp.room}`}>
+              <tr className="cat-row">
+                <td colSpan="6">{grp.room}</td>
+              </tr>
+              {grp.ids.map((id) => {
+                const idx = items.indexOf(id);
+                const itm = quote.itemData[id] || {};
+                const name = itm.name || `Item #${idx + 1}`;
+                const spec = itm.spec || '';
+                const details = detailLines(itm);
+                const structured = hasStructuredDetails(itm);
+                const unit = parseFloat(itm.unit) || 0;
+                const qty = parseInt(itm.qty) || 0;
+                const utype = itm.utype || 'nos';
+                const line = unit * qty;
+                const photo = quote.itemPhotos?.[id];
 
-            return (
-              <React.Fragment key={id}>
-                <tr className="cat-row">
-                  <td colSpan="6">{idx + 1}. &nbsp;{name}</td>
-                </tr>
-                <tr className="item-row">
-                  <td><div className="item-desc-spec">{spec}</div></td>
-                  <td className="ref-img-cell">
-                    {photo ? (
-                      <img src={photo} className="ref-img-thumb" alt={name} />
-                    ) : (
-                      <div className="ref-img-empty">🪑</div>
-                    )}
-                  </td>
-                  <td className="num-cell" data-label="Unit Price">{unit ? fmtNum(unit) : '—'}</td>
-                  <td className="num-cell" data-label="Quantity">{qty}</td>
-                  <td className="unit-cell" data-label="Unit">{utype}</td>
-                  <td className="num-cell" data-label="Net Total">{line ? fmtNum(line) : '—'}</td>
-                </tr>
-              </React.Fragment>
-            );
-          })}
+                return (
+                  <tr className="item-row" key={id}>
+                    <td className="ref-img-cell">
+                      {photo ? (
+                        <img src={photo} className="ref-img-thumb" alt={name} />
+                      ) : (
+                        <div className="ref-img-empty">🪑</div>
+                      )}
+                    </td>
+                    <td>
+                      <div className="item-name">{idx + 1}. {name}</div>
+                      {structured ? (
+                        details.measures.map((m, mi) => (
+                          <div key={mi} className="item-dim">
+                            {m.length && <strong>{m.length} cm L</strong>}
+                            {m.length && m.width && ' × '}
+                            {m.width && <strong>{m.width} cm W</strong>}
+                            {!m.length && !m.width && m.text}
+                          </div>
+                        ))
+                      ) : null}
+                      {(!structured || spec) && <div className="item-desc-spec">{spec}</div>}
+                    </td>
+                    <td>
+                      {structured && details.materials.map((m, mi) => (
+                        <div key={mi} className="item-mat">
+                          {m.cat}{m.cat && m.val ? ' - ' : ''}<strong>{m.val}</strong>
+                        </div>
+                      ))}
+                      {structured && details.fabric && <div className="item-fabric-note">{FABRIC_SHORT}</div>}
+                    </td>
+                    <td className="num-cell" data-label="Price">{unit ? fmtNum(unit) : '—'}</td>
+                    <td className="num-cell" data-label="Qty">{qty} <span className="unit-cell">{utype}</span></td>
+                    <td className="num-cell" data-label="Total">{line ? fmtNum(line) : '—'}</td>
+                  </tr>
+                );
+              })}
+              <tr className="sec-total">
+                <td colSpan="3">{grp.room} total</td>
+                <td colSpan="3" className="num-cell">
+                  {fmtNum(grp.ids.reduce((s, id) => s + (parseFloat(quote.itemData[id]?.unit) || 0) * (parseInt(quote.itemData[id]?.qty) || 0), 0))}
+                </td>
+              </tr>
+            </React.Fragment>
+          ))}
         </tbody>
       </table>
 
@@ -301,6 +334,16 @@ export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDo
             </div>
             <div style={{ fontSize: '11px', color: 'var(--gray)', marginTop: '6px' }}>Thank you.</div>
           </div>
+        </div>
+      </div>
+
+      {/* CLIENT ACCEPTANCE — last page */}
+      <div className="doc-sign">
+        <div className="doc-sign-title">Client Acceptance</div>
+        <div className="doc-sign-grid">
+          <div className="doc-sign-field"><div className="doc-sign-line"></div><span>Client Signature</span></div>
+          <div className="doc-sign-field"><div className="doc-sign-line"></div><span>Name</span></div>
+          <div className="doc-sign-field"><div className="doc-sign-line"></div><span>Date</span></div>
         </div>
       </div>
 

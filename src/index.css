@@ -541,7 +541,7 @@ select.inp {
   border-top: 1px solid var(--border);
 }
 .doc-table .item-row td {
-  padding: 16px;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
@@ -549,11 +549,11 @@ select.inp {
   background: var(--near-white);
 }
 .ref-img-cell {
-  width: 170px;
+  width: 116px;
 }
 .ref-img-thumb {
-  width: 150px;
-  height: 112px;
+  width: 100px;
+  height: 76px;
   object-fit: contain;
   border-radius: 4px;
   border: 1px solid var(--border);
@@ -561,8 +561,8 @@ select.inp {
   background: #fff;
 }
 .ref-img-empty {
-  width: 150px;
-  height: 112px;
+  width: 100px;
+  height: 76px;
   background: var(--near-white);
   border-radius: 4px;
   display: flex;
@@ -583,6 +583,69 @@ select.inp {
   font-size: 12px;
   color: var(--dark-gray);
   line-height: 1.6;
+}
+.item-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--black);
+  margin-bottom: 3px;
+}
+.item-dim,
+.item-mat {
+  font-size: 12px;
+  color: var(--dark-gray);
+  line-height: 1.55;
+}
+.item-mat strong {
+  font-weight: 700;
+  color: var(--black);
+}
+.item-detail-label {
+  font-weight: 600;
+}
+.item-fabric-note {
+  font-size: 11px;
+  color: var(--gray);
+  font-style: italic;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+.doc-table .sec-total td {
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+  border-bottom: 1px solid var(--black);
+}
+.doc-table .sec-total td:first-child {
+  text-align: left;
+}
+.doc-sign {
+  margin: 28px 0 8px;
+  padding: 0 28px;
+  break-inside: avoid;
+}
+.doc-sign-title {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 26px;
+}
+.doc-sign-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 1fr;
+  gap: 28px;
+}
+.doc-sign-field {
+  font-size: 11px;
+  color: var(--near-black);
+}
+.doc-sign-line {
+  border-bottom: 1px solid var(--black);
+  height: 36px;
+  margin-bottom: 6px;
 }
 .num-cell {
   text-align: right;

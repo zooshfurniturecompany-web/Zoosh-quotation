@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
 import { AF_DATA, AF_STRUCTURE_KEYS, generateDescription } from '../utils/autofill';
 import { currSymbol, fmtNum } from '../utils/currency';
+import {
+  ROOM_OPTIONS,
+  FABRIC_NOTE,
+  MEASURE_LABEL_SUGGESTIONS,
+  MATERIAL_CATEGORY_SUGGESTIONS,
+  MATERIAL_VALUE_SUGGESTIONS,
+  hasFabric,
+} from '../utils/productDetails';
 
 export default function ProductItem({
   id,
@@ -157,6 +165,29 @@ export default function ProductItem({
     (AF_DATA[key]?.finishes || []).forEach(f => availableFinishes.add(f));
   });
 
+  // ----- Measurements and materials (line-by-line lists) -----
+  const measures = itemData.measures || [];
+  const materials = itemData.materials || [];
+
+  const setMeasures = (next) => onUpdateField(id, 'measures', next);
+  const setMaterials = (next) => onUpdateField(id, 'materials', next);
+
+  const updateMeasure = (i, key, val) =>
+    setMeasures(measures.map((m, idx) => (idx === i ? { ...m, [key]: val } : m)));
+  const removeMeasure = (i) => setMeasures(measures.filter((_, idx) => idx !== i));
+  const addMeasure = () => setMeasures([...measures, { label: '', length: '', width: '', height: '' }]);
+
+  const updateMaterial = (i, key, val) =>
+    setMaterials(materials.map((m, idx) => (idx === i ? { ...m, [key]: val } : m)));
+  const removeMaterial = (i) => setMaterials(materials.filter((_, idx) => idx !== i));
+  const addMaterial = (cat = '', val = '') => setMaterials([...materials, { cat, val }]);
+  const addFabricRow = () => {
+    if (!hasFabric(itemData)) addMaterial('Fabric', 'Standard fabric (₹700/m)');
+  };
+
+  const rowInput = { fontSize: '13px', padding: '6px 8px' };
+  const rowBtn = { border: 'none', background: 'none', cursor: 'pointer', fontSize: '14px', color: 'var(--gray)', padding: '0 4px' };
+
   const price = parseFloat(itemData.unit) || 0;
   const qty = parseInt(itemData.qty) || 0;
   const lineTotal = price * qty;
@@ -215,6 +246,17 @@ export default function ProductItem({
                 style={{ fontWeight: 700 }}
                 onChange={(e) => onUpdateField(id, 'name', e.target.value)}
               />
+            </div>
+            <div>
+              <span className="lbl">Room / Category</span>
+              <select
+                className="inp"
+                value={itemData.room || ''}
+                onChange={(e) => onUpdateField(id, 'room', e.target.value)}
+              >
+                <option value="">— Not set (Other) —</option>
+                {ROOM_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
             </div>
           </div>
 
@@ -374,13 +416,106 @@ export default function ProductItem({
             </button>
           </div>
 
+          {/* ===== MEASUREMENTS ===== */}
+          <div style={{ marginBottom: '12px' }}>
+            <span className="lbl">Measurements</span>
+            <datalist id={`measure-labels-${id}`}>
+              {MEASURE_LABEL_SUGGESTIONS.map((s) => <option key={s} value={s} />)}
+            </datalist>
+            {measures.map((m, i) => (
+              <div key={i} style={{ display: 'flex', gap: '8px', marginBottom: '6px', alignItems: 'center' }}>
+                <input
+                  className="inp"
+                  style={{ ...rowInput, maxWidth: '150px' }}
+                  list={`measure-labels-${id}`}
+                  placeholder="Label (optional)"
+                  value={m.label || ''}
+                  onChange={(e) => updateMeasure(i, 'label', e.target.value)}
+                />
+                <input
+                  className="inp"
+                  style={{ ...rowInput, maxWidth: '110px' }}
+                  inputMode="decimal"
+                  placeholder="Length (cm)"
+                  value={m.length || ''}
+                  onChange={(e) => updateMeasure(i, 'length', e.target.value)}
+                />
+                <input
+                  className="inp"
+                  style={{ ...rowInput, maxWidth: '110px' }}
+                  inputMode="decimal"
+                  placeholder="Width (cm)"
+                  value={m.width || ''}
+                  onChange={(e) => updateMeasure(i, 'width', e.target.value)}
+                />
+                <input
+                  className="inp"
+                  style={{ ...rowInput, maxWidth: '110px' }}
+                  inputMode="decimal"
+                  placeholder="Height (cm)"
+                  value={m.height || ''}
+                  onChange={(e) => updateMeasure(i, 'height', e.target.value)}
+                />
+                <button type="button" style={rowBtn} onClick={() => removeMeasure(i)} title="Remove">✕</button>
+              </div>
+            ))}
+            <button type="button" className="add-item-btn" style={{ padding: '6px 12px', fontSize: '12px' }} onClick={addMeasure}>
+              + Add Measurement
+            </button>
+          </div>
+
+          {/* ===== MATERIALS ===== */}
+          <div style={{ marginBottom: '12px' }}>
+            <span className="lbl">Materials</span>
+            <datalist id={`material-cats-${id}`}>
+              {MATERIAL_CATEGORY_SUGGESTIONS.map((s) => <option key={s} value={s} />)}
+            </datalist>
+            <datalist id={`material-vals-${id}`}>
+              {MATERIAL_VALUE_SUGGESTIONS.map((s) => <option key={s} value={s} />)}
+            </datalist>
+            {materials.map((m, i) => (
+              <div key={i} style={{ display: 'flex', gap: '8px', marginBottom: '6px', alignItems: 'center' }}>
+                <input
+                  className="inp"
+                  style={{ ...rowInput, maxWidth: '180px' }}
+                  list={`material-cats-${id}`}
+                  placeholder="Category (e.g. Wood)"
+                  value={m.cat || ''}
+                  onChange={(e) => updateMaterial(i, 'cat', e.target.value)}
+                />
+                <input
+                  className="inp"
+                  style={rowInput}
+                  list={`material-vals-${id}`}
+                  placeholder="e.g. Ash Teak"
+                  value={m.val || ''}
+                  onChange={(e) => updateMaterial(i, 'val', e.target.value)}
+                />
+                <button type="button" style={rowBtn} onClick={() => removeMaterial(i)} title="Remove">✕</button>
+              </div>
+            ))}
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button type="button" className="add-item-btn" style={{ padding: '6px 12px', fontSize: '12px' }} onClick={() => addMaterial()}>
+                + Add Material
+              </button>
+              <button type="button" className="add-item-btn" style={{ padding: '6px 12px', fontSize: '12px' }} onClick={addFabricRow} disabled={hasFabric(itemData)}>
+                + Add Fabric (with note)
+              </button>
+            </div>
+            {hasFabric(itemData) && (
+              <div style={{ fontSize: '11px', color: 'var(--gray)', fontStyle: 'italic', marginTop: '6px' }}>
+                Shown on the quotation under this product: {FABRIC_NOTE}
+              </div>
+            )}
+          </div>
+
           <div style={{ marginBottom: '10px' }}>
-            <span className="lbl">Material Specification / Description</span>
+            <span className="lbl">Additional Notes (optional)</span>
             <textarea
               className="inp"
-              rows="3"
+              rows="2"
               value={itemData.spec || ''}
-              placeholder="Material specification details..."
+              placeholder="Anything extra that is not covered above..."
               onChange={(e) => onUpdateField(id, 'spec', e.target.value)}
             />
           </div>
