@@ -70,9 +70,10 @@ export function downloadPDF(quote, options = { withLogo: true }) {
 
       return `
       <tr class="item-row">
+        <td class="item-no">${idx + 1}</td>
         <td class="ref-img-cell">${imgHtml}</td>
         <td>
-          <div class="item-name">${idx + 1}. ${esc(name)}</div>
+          <div class="item-name">${esc(name)}</div>
           ${dims}
           ${!structured || spec ? `<div class="item-desc-spec">${esc(spec)}</div>` : ''}
         </td>
@@ -82,9 +83,7 @@ export function downloadPDF(quote, options = { withLogo: true }) {
         <td class="num-cell">${line ? fmtNum(line) : '—'}</td>
       </tr>`;
     }).join('');
-    const secTotal = grp.ids.reduce((s, id) => s + (parseFloat(quote.itemData[id]?.unit) || 0) * (parseInt(quote.itemData[id]?.qty) || 0), 0);
-    return `<tr class="cat-row"><td colspan="6">${esc(grp.room)}</td></tr>${body}
-      <tr class="sec-total"><td colspan="5">${esc(grp.room)} total</td><td class="num-cell">${fmtNum(secTotal)}</td></tr>`;
+    return `<tr class="cat-row"><td colspan="7">${esc(grp.room)}</td></tr>${body}`;
   }).join('');
 
   const discAmt = sub * (disc / 100);
@@ -92,10 +91,16 @@ export function downloadPDF(quote, options = { withLogo: true }) {
   const gstAmt = isGstRemoved ? 0 : taxable * (gst / 100);
   const net = taxable + gstAmt;
 
+  // Each quotation prints its own terms and conditions; the lead-in before ":" is bold.
   const termsHtml = (quote.terms?.text || '')
     .split('\n')
     .filter(t => t.trim())
-    .map(t => `<li>${t.trim()}</li>`)
+    .map(t => {
+      const s = t.trim();
+      const i = s.indexOf(':');
+      const body = i > 0 && i < 60 ? `<strong>${esc(s.slice(0, i + 1))}</strong>${esc(s.slice(i + 1))}` : esc(s);
+      return `<li>${body}</li>`;
+    })
     .join('');
 
   const logoSrc = showLogo ? (quote.logoData || DEFAULT_ZOOSH_LOGO) : null;
@@ -182,6 +187,7 @@ export function downloadPDF(quote, options = { withLogo: true }) {
       .cat-row{page-break-after:avoid;break-after:avoid;}
       .item-row td{padding:5px 8px;border-bottom:1px solid #eee;vertical-align:top;}
       .item-name{font-size:10px;font-weight:700;color:#111;margin-bottom:2px;}
+      .item-no{font-size:10px;font-weight:700;color:#111;text-align:center;width:28px;}
       .item-dim{font-size:9px;color:#333;line-height:1.5;}
       .item-mat{font-size:9px;color:#333;line-height:1.5;}
       .item-mat strong{font-weight:700;color:#111;}
@@ -231,6 +237,7 @@ export function downloadPDF(quote, options = { withLogo: true }) {
     <table class="doc-table">
       <thead>
         <tr>
+          <th style="width:28px;">No.</th>
           <th style="width:110px;">Reference</th>
           <th>Item &amp; Dimensions</th>
           <th>Materials</th>

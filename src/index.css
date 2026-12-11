@@ -584,6 +584,13 @@ select.inp {
   color: var(--dark-gray);
   line-height: 1.6;
 }
+.doc-table .item-no {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--black);
+  text-align: center;
+  width: 36px;
+}
 .item-name {
   font-size: 13px;
   font-weight: 700;

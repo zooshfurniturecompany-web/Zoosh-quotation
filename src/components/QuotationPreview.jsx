@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { currSymbol, fmtNum, numberToWords } from '../utils/currency';
 import { DEFAULT_ZOOSH_LOGO } from '../utils/logo';
 import { detailLines, hasStructuredDetails, groupItemsByRoom, FABRIC_SHORT } from '../utils/productDetails';
-
 export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDownloadPDF }) {
   const [showLogo, setShowLogo] = useState(true);
 
@@ -27,6 +26,7 @@ export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDo
   const gstAmt = isGstRemoved ? 0 : taxable * (gst / 100);
   const net = taxable + gstAmt;
 
+  // Each quotation prints its own terms and conditions.
   const notesList = (quote.terms?.text || '')
     .split('\n')
     .filter(t => t.trim());
@@ -197,6 +197,7 @@ export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDo
       <table className="doc-table">
         <thead>
           <tr>
+            <th style={{ width: '36px' }}>No.</th>
             <th style={{ width: '96px' }}>Reference</th>
             <th>Item &amp; Dimensions</th>
             <th>Materials</th>
@@ -209,7 +210,7 @@ export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDo
           {groupItemsByRoom(items, quote.itemData).map((grp) => (
             <React.Fragment key={`room-${grp.room}`}>
               <tr className="cat-row">
-                <td colSpan="6">{grp.room}</td>
+                <td colSpan="7">{grp.room}</td>
               </tr>
               {grp.ids.map((id) => {
                 const idx = items.indexOf(id);
@@ -226,6 +227,7 @@ export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDo
 
                 return (
                   <tr className="item-row" key={id}>
+                    <td className="item-no">{idx + 1}</td>
                     <td className="ref-img-cell">
                       {photo ? (
                         <img src={photo} className="ref-img-thumb" alt={name} />
@@ -234,7 +236,7 @@ export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDo
                       )}
                     </td>
                     <td>
-                      <div className="item-name">{idx + 1}. {name}</div>
+                      <div className="item-name">{name}</div>
                       {structured ? (
                         details.measures.map((m, mi) => (
                           <div key={mi} className="item-dim">
@@ -261,12 +263,6 @@ export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDo
                   </tr>
                 );
               })}
-              <tr className="sec-total">
-                <td colSpan="3">{grp.room} total</td>
-                <td colSpan="3" className="num-cell">
-                  {fmtNum(grp.ids.reduce((s, id) => s + (parseFloat(quote.itemData[id]?.unit) || 0) * (parseInt(quote.itemData[id]?.qty) || 0), 0))}
-                </td>
-              </tr>
             </React.Fragment>
           ))}
         </tbody>
@@ -321,7 +317,11 @@ export default function QuotationPreview({ quote, onBack, onEdit, onReview, onDo
             </div>
             <ul>
               {notesList.map((note, index) => (
-                <li key={index}>{note}</li>
+                <li key={index}>
+                  {note.indexOf(':') > 0 && note.indexOf(':') < 60
+                    ? <><strong>{note.slice(0, note.indexOf(':') + 1)}</strong>{note.slice(note.indexOf(':') + 1)}</>
+                    : note}
+                </li>
               ))}
             </ul>
           </div>
