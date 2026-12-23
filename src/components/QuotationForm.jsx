@@ -23,12 +23,9 @@ export default function QuotationForm({ initialQuote, onSave, onCancel, onReview
 
   // Initialize item counter on load
   useEffect(() => {
-    if (quote.items && quote.items.length > 0) {
-      const maxId = Math.max(...quote.items.map(Number));
-      setItemCounter(maxId);
-    } else {
-      setItemCounter(0);
-    }
+    // Only numeric ids count here; older quotations may use text ids such as "q2659i01".
+    const numericIds = (quote.items || []).map(Number).filter((n) => Number.isFinite(n));
+    setItemCounter(numericIds.length > 0 ? Math.max(...numericIds) : 0);
   }, [initialQuote]);
 
   // Focus "Add Product" button on load for new quotations
@@ -118,7 +115,11 @@ export default function QuotationForm({ initialQuote, onSave, onCancel, onReview
 
   // Add a line item
   const handleAddItem = () => {
-    const nextId = itemCounter + 1;
+    // Pick a numeric id that is not used by any existing item (text ids are skipped).
+    const existing = new Set((quote.items || []).map(String));
+    const numericIds = (quote.items || []).map(Number).filter((n) => Number.isFinite(n));
+    let nextId = Math.max(itemCounter, 0, ...numericIds) + 1;
+    while (existing.has(String(nextId))) nextId += 1;
     setItemCounter(nextId);
     
     setQuote((prev) => {
