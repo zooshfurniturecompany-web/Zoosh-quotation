@@ -6,14 +6,23 @@ export default function CropModal({ imageSrc, onApply, onClose }) {
   const imgRef = useRef(null);
   const cropperRef = useRef(null);
   const [activeRatio, setActiveRatio] = useState('4:3');
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [applyError, setApplyError] = useState('');
 
   useEffect(() => {
+    setReady(false);
+    setLoadError('');
+    setApplyError('');
     if (imgRef.current) {
       cropperRef.current = new Cropper(imgRef.current, {
         aspectRatio: 4 / 3,
         viewMode: 1,
         autoCropArea: 1.0,
         background: false,
+        ready() {
+          setReady(true);
+        },
       });
     }
 
@@ -33,16 +42,21 @@ export default function CropModal({ imageSrc, onApply, onClose }) {
   };
 
   const handleApply = () => {
-    if (cropperRef.current) {
-      const canvas = cropperRef.current.getCroppedCanvas({
-        width: 400,
-        height: 300,
-      });
-      if (canvas) {
-        const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
-        onApply(croppedDataUrl);
-      }
+    setApplyError('');
+    if (!cropperRef.current || !ready) {
+      setApplyError('The image is still loading. Please wait a moment and try again.');
+      return;
     }
+    const canvas = cropperRef.current.getCroppedCanvas({
+      width: 400,
+      height: 300,
+    });
+    if (!canvas) {
+      setApplyError('Could not crop this image. Please choose a JPG or PNG file.');
+      return;
+    }
+    const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+    onApply(croppedDataUrl);
   };
 
   return (
@@ -54,8 +68,16 @@ export default function CropModal({ imageSrc, onApply, onClose }) {
         </div>
         <div className="crop-modal-body">
           <div className="crop-image-container">
-            <img ref={imgRef} src={imageSrc} alt="Image to crop" style={{ maxWidth: '100%', display: 'block' }} />
+            <img
+              ref={imgRef}
+              src={imageSrc}
+              alt="Image to crop"
+              style={{ maxWidth: '100%', display: 'block' }}
+              onError={() => setLoadError('This image cannot be opened by the browser (for example an iPhone HEIC photo). Please save it as JPG or PNG and upload again.')}
+            />
           </div>
+          {loadError && <div className="crop-error" role="alert" style={{ color: '#b91c1c', fontSize: '13px', padding: '8px 4px' }}>{loadError}</div>}
+          {applyError && <div className="crop-error" role="alert" style={{ color: '#b91c1c', fontSize: '13px', padding: '8px 4px' }}>{applyError}</div>}
         </div>
         <div className="crop-modal-footer">
           <div className="crop-aspect-ratios" style={{ display: 'flex', gap: '6px', marginRight: 'auto' }}>
@@ -89,7 +111,7 @@ export default function CropModal({ imageSrc, onApply, onClose }) {
             </button>
           </div>
           <button type="button" className="crop-btn secondary" onClick={onClose}>Cancel</button>
-          <button type="button" className="crop-btn primary" onClick={handleApply}>Apply Crop</button>
+          <button type="button" className="crop-btn primary" onClick={handleApply} disabled={!ready || !!loadError}>Apply Crop</button>
         </div>
       </div>
     </div>
